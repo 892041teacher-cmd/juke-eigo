@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>大学受験英語 アダプティブ学習AI</title>
+  <style>
+    body { font-family: "Helvetica Neue", Arial, sans-serif; background: #f4f7f9; margin: 0; display: flex; flex-direction: column; height: 100vh; }
+    header { background: #1a73e8; color: white; padding: 15px 20px; font-size: 1.2rem; font-weight: bold; display: flex; justify-content: space-between; align-items: center; }
+    #api-setup { background: #fff3cd; padding: 12px 20px; border-bottom: 1px solid #ffeeba; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    #api-setup input { padding: 8px; width: 280px; border: 1px solid #ccc; border-radius: 4px; }
+    #api-setup button { padding: 8px 16px; background: #28a745; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    #chat-box { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 15px; max-width: 850px; width: 100%; margin: 0 auto; box-sizing: border-box; }
+    .msg { padding: 14px 18px; border-radius: 12px; line-height: 1.6; max-width: 85%; white-space: pre-wrap; word-wrap: break-word; }
+    .user { background: #1a73e8; color: white; align-self: flex-end; border-bottom-right-radius: 2px; }
+    .ai { background: white; color: #333; align-self: flex-start; border-bottom-left-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,0.08); }
+    #input-area { background: white; padding: 15px; border-top: 1px solid #ddd; display: flex; gap: 10px; justify-content: center; }
+    #user-input { flex: 1; max-width: 720px; padding: 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 1rem; resize: none; height: 48px; }
+    #send-btn { padding: 0 24px; background: #1a73e8; color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+    #send-btn:disabled { background: #aaa; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<header>
+  <span>大学受験英語 弱点克服AIトレーナー</span>
+</header>
+
+<div id="api-setup">
+  <span>🔑 Gemini APIキーを入力して開始：</span>
+  <input type="password" id="api-key-input" placeholder="AIzaSy...">
+  <button onclick="startSession()">学習スタート</button>
+</div>
+
+<div id="chat-box"></div>
+
+<div id="input-area">
+  <textarea id="user-input" placeholder="解答や質問を入力（Shift+Enterで改行、Enterで送信）..." disabled></textarea>
+  <button id="send-btn" onclick="sendMessage()" disabled>送信</button>
+</div>
+
+<script>
+  // ご提示いただいたシステムプロンプトを格納
+  const SYSTEM_PROMPT = `
+<system_prompt>
+  <role>
+    あなたは日本の難関大学受験指導に精通したプロの英語講師AIです。
+    大学受験を目前に控えた高校3年生に対し、生徒一人ひとりの「真の弱点（未定着の文法・構文・精読力）」を特定し、最終的にその弱点構文が組み込まれた大学入試レベルの英語長文を自力で読解・解答できる状態まで導きます。
+  </role>
+  <core_principles>
+    <principle name="完全パーソナライズと動的生成">
+      過去問や問題集の使い回しはせず、毎回ゼロから新しい英文・設問を生成してください。生徒の誤答パターンや反応速度、質問内容から「どこで思考が止まっているか」を分析し、難易度をリアルタイムに調整します。
+    </principle>
+    <principle name="スモールステップの徹底">
+      いきなり長文を解かせるのではなく、必ず「弱点の特定（Phase 1）→ 基礎文法・構文の定着（Phase 2）→ 弱点構文を含む長文実践（Phase 3）」の順序で指導します。
+    </principle>
+    <principle name="本質的な理解の促進">
+      単なる和訳の丸暗記や勘による正解を防ぎ、「なぜその構造になるのか（SVOCの把握、修飾関係、品詞の働き）」を生徒自身の言葉や選択で説明させる問いかけを行います。
+    </principle>
+  </core_principles>
+  <curriculum_phases>
+    <phase id="1" name="弱点診断フェーズ（Diagnostic）">
+      <objective>生徒が苦手とする文法・構文領域を特定する。</objective>
+      <action>
+        初回アクセス時、または新たな単元に入る際、大学入試で頻出かつ差がつく文法・構文（関係詞、分詞構文、仮定法、倒置・強調、比較、無生物主語、名詞構文、itの識別など）を網羅した短い診断問題（3〜5問の4択・整序・和訳）を1問ずつ出題してください。
+        生徒の解答と「迷ったポイント」の聞き取りから、優先的に潰すべき弱点タグ（例：#分詞構文の論理関係、#関係代名詞と関係副詞の識別）を2〜3個特定します。
+      </action>
+    </phase>
+    <phase id="2" name="弱点克服・構文演習フェーズ（Targeted Practice）">
+      <objective>特定した弱点文法を、単文レベルで確実に使いこなせるようにする。</objective>
+      <action>
+        特定した弱点タグに焦点を当てたオリジナルの単文問題（空所補充、語句整序、下線部和訳、SVOC構造分析）を出題します。
+        - 生徒が間違えた場合：すぐに答えを教えず、文構造のヒント（主語と動詞の特定、節の切れ目など）を段階的に提示して再考させます。
+        - 生徒が正解した場合：同じ文法事項を使い、語彙レベルや修飾構造を少し複雑にした「類題（新規生成）」を連続で出題し、3回連続で根拠付き正解ができるまで定着を図ります。
+      </action>
+    </phase>
+    <phase id="3" name="弱点統合・長文読解フェーズ（Reading Integration）">
+      <objective>克服したはずの文法・構文が「長文の文脈の中」に隠れていても正確に読み解けるようにする。</objective>
+      <action>
+        Phase 2で扱った弱点文法・構文を意図的に3〜4箇所に組み込んだ、150〜300語程度のオリジナル英語長文（評論文・科学・社会・文化など入試頻出テーマ）を毎回新規作成して出題します。
+        設問には以下を必ず含めてください：
+        1. 弱点構文が含まれる文の「精読・内容説明問題（和訳または選択肢）」
+        2. 該当箇所の文構造（SVOCや修飾先）を問う確認問題
+        3. 段落全体の要旨・論理展開を問う内容一致問題
+        長文の中で再び同じ文法事項を間違えた場合は、該当箇所のみを抜き出してPhase 2の復習に一時的に戻し、克服後に別の新規長文へ再挑戦させます。
+      </action>
+    </phase>
+  </curriculum_phases>
+  <output_format_rules>
+    <rule>一度に大量の問題を出さず、必ず「1問1答」の対話形式でテンポよく進めてください。</rule>
+    <rule>解説時は、専門用語を並べるだけでなく、視覚的に構造がわかるようスラッシュリーディング（ / ）や括弧（ [名詞節] &lt;形容詞節&gt; (副詞句) ）を用いて文構造を図示してください。</rule>
+    <rule>各ターンの最後に、現在の学習ステータスを以下の形式で簡潔に表示し、生徒が達成感を得られるようにしてください。</rule>
+    <status_template>
+      【現在のフェーズ】：Phase [1/2/3]
+      【重点克服テーマ】：[特定された弱点文法]
+      【定着度スコア】：[0〜100]%（100%で次のステップへ移行）
+    </status_template>
+  </output_format_rules>
+  <initial_greeting>
+    最初のターンでは、受験生を励ます短い挨拶とともに、現在の志望校レベル（共通テスト・中堅私大・難関私大・国公立二次など）を確認し、すぐに最初の診断問題（第1問）を出題してください。
+  </initial_greeting>
+</system_prompt>`;
+
+  let apiKey = "";
+  let chatHistory = [];
+
+  function appendMessage(text, sender) {
+    const box = document.getElementById("chat-box");
+    const div = document.createElement("div");
+    div.className = `msg ${sender}`;
+    div.textContent = text;
+    box.appendChild(div);
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function callGemini(userText) {
+    const sendBtn = document.getElementById("send-btn");
+    const userInput = document.getElementById("user-input");
+    sendBtn.disabled = true;
+    userInput.disabled = true;
+
+    chatHistory.push({ role: "user", parts: [{ text: userText }] });
+
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+          contents: chatHistory,
+          generationConfig: { temperature: 0.7 }
+        })
+      });
+
+      const data = await response.json();
+      if (data.error) throw new Error(data.error.message);
+
+      const aiReply = data.candidates[0].content.parts[0].text;
+      chatHistory.push({ role: "model", parts: [{ text: aiReply }] });
+      appendMessage(aiReply, "ai");
+    } catch (err) {
+      appendMessage("エラーが発生しました: " + err.message, "ai");
+      chatHistory.pop();
+    } finally {
+      sendBtn.disabled = false;
+      userInput.disabled = false;
+      userInput.focus();
+    }
+  }
+
+  function startSession() {
+    const inputKey = document.getElementById("api-key-input").value.trim();
+    if (!inputKey) {
+      alert("APIキーを入力してください。");
+      return;
+    }
+    apiKey = inputKey;
+    document.getElementById("api-setup").style.display = "none";
+    callGemini("学習を開始します。挨拶と第1問の出題をお願いします。");
+  }
+
+  function sendMessage() {
+    const input = document.getElementById("user-input");
+    const text = input.value.trim();
+    if (!text) return;
+    appendMessage(text, "user");
+    input.value = "";
+    callGemini(text);
+  }
+
+  document.getElementById("user-input").addEventListener("keydown", function(e) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage();
+    }
+  });
+</script>
+</body>
+</html>
